@@ -17,12 +17,20 @@ dialog{background:#191e2d;color:var(--text);border:1px solid var(--line);border-
 
 .start button:first-child{background:var(--pink);color:#25142a;border-color:var(--pink)}
 .mode-note{color:var(--dim);margin:.6rem 0 .9rem;font-size:.9rem}
-#modes{margin-top:.9rem}
-#modes button{font-size:.85rem;min-height:44px}
+[hidden]{display:none!important} #guide-chapter label{display:flex;gap:.6rem;align-items:center;margin:.4rem 0}.mission-explanation{margin-top:.3rem}.mission-explanation summary{cursor:pointer;color:var(--mint);font-weight:650}.mission-explanation p{margin:.45rem 0}.mode-note{display:none}
 .search-label{display:block;margin-top:1.2rem;color:var(--dim)}
 .search-label input{display:block;width:100%;margin-top:.25rem}
 details.panel summary{cursor:pointer;font-weight:650}
 details.panel[open] summary{margin-bottom:.7rem}
+.guide-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.55rem;margin:1rem 0}
+.guide-grid button{min-height:68px;text-align:left;padding:.6rem;line-height:1.3}
+.guide-grid button:first-child{grid-column:1/-1;min-height:50px;border-color:var(--pink)}
+.guide-icon{display:block;color:var(--mint);font-size:1.1rem}
+.guide-grid button:first-child .guide-icon{display:inline;margin-right:.5rem}
+.guide-grid button[aria-pressed=true] .guide-icon{color:#25142a}
+.hero-caption{margin-bottom:0;color:var(--dim)}
+#spoiler-controls label{display:flex;gap:.5rem;align-items:center}
+@media(max-width:620px){.guide-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style>
 
 </head>
@@ -30,23 +38,20 @@ details.panel[open] summary{margin-bottom:.7rem}
 <header class="hero"><div class="wrap hero-inner">
   <p class="eyebrow">Unofficial GTA VI companion</p>
   <h1>Leonida <em>Explorer</em></h1>
-  <div class="row start">
-    <button id="browse" type="button">Browse optional discoveries</button>
-    <button id="safe-start" type="button">Keep spoilers blocked</button>
-  </div>
-  <p class="mode-note" id="browse-note">Browsing can show optional items and events with unknown unlocks.</p>
-  <div class="row" id="modes" aria-label="Mission visibility">
-    <button value="optional" aria-pressed="true">Everything Except Main Story</button>
-    <button value="all" aria-pressed="false">Everything</button>
-    <button value="story" aria-pressed="false">Main Story Only</button>
-  </div>
+  <p class="hero-caption">Pick something to explore.</p>
 </div></header>
 <main class="wrap">
-  <label class="search-label">Search<input id="query" type="search" placeholder="Item, color, shop or district"></label>
-  <nav class="row categories" id="categories" aria-label="Categories"></nav>
-  <details class="panel"><summary>Story progress and filters</summary>
+  <nav class="guide-grid" id="guide-views" aria-label="Explore categories"></nav>
+  <a id="back-to-categories" href="#guide-views" hidden>↑ All categories</a>
+  <h2 id="view-title" tabindex="-1">Explore</h2>
+  <p id="view-help">Tap a category to get started.</p>
+  <div class="row" id="guide-chapter" hidden></div>
+  <div id="spoiler-controls" class="checks" hidden><label><input type="checkbox" id="mask" checked> Hide mission and secret names</label></div>
+  <label class="search-label" id="search-label" hidden>Search<input id="query" type="search" placeholder="Item, color, shop or district"></label>
+
+  <details class="panel" id="advanced" hidden><summary>More filters</summary>
     <div class="filters">
-      <label>Story progress<select id="chapter"><option value="0">Before the story</option><option value="1">Chapter 1</option><option value="2">Chapter 2</option><option value="3">Chapter 3</option><option value="4">Chapter 4</option><option value="5">Chapter 5</option><option value="6">Story completed</option></select></label>
+      <label id="chapter-control">Your chapter<select id="chapter"><option value="0">Before the story</option><option value="1">Chapter 1</option><option value="2">Chapter 2</option><option value="3">Chapter 3</option><option value="4">Chapter 4</option><option value="5">Chapter 5</option><option value="6">Story completed</option></select></label>
       <label>Disclosure<select id="disclosure"><option value="strict">Verified for my progress</option><option value="chapter">Include current chapter names</option><option value="unknown">Include unverified unlocks</option><option value="all">Show future chapters too</option></select></label>
       <label>Character<select id="character"><option value="">Any character</option><option>Jason</option><option>Lucia</option></select></label>
       <label>Reward<select id="reward"><option value="">Any reward</option><option>Cash</option><option>Loot</option><option>Collectible</option><option>Clothing</option><option>Tattoo</option><option>Accessory</option><option>Style</option></select></label>
@@ -78,12 +83,20 @@ const $ = id => document.getElementById(id);
 const fields = ['chapter','disclosure','character','reward','district','sort','completed','missable','tracked','gallery'];
 const storageKey = 'leonida-explorer-v3';
 const pageSize = 30;
-let catalog = [], missions = [], mode = 'optional', category = '', limit = pageSize, origin;
+let catalog = [], missions = [], mode = 'optional', view = '', category = '', limit = pageSize, origin, missionState = 'loading';
 let saved = {};
 try { saved = JSON.parse(localStorage.getItem(storageKey)) || {}; } catch {}
 const completed = new Set(Array.isArray(saved.completed) ? saved.completed : []);
 const tracked = new Set(Array.isArray(saved.tracked) ? saved.tracked : []);
-const categories = ['Clothing','Tattoos','Hair & beauty','Accessories','Vehicles','Collectibles','Mysteries','Encounters','Locations','Cash & loot','Activities','Missions'];
+const guides = [
+  ['optional','Everything Except Main Story','✦'],
+  ['Clothing','Clothes','◈'], ['Tattoos','Tattoos','✎'], ['side','Side Missions','↗'],
+  ['Mysteries','Secrets & Easter Eggs','◇'], ['Locations','Places & Shops','⌖'],
+  ['Cash & loot','Cash & Loot','$'], ['Encounters','Random Events','⚑'],
+  ['Collectibles','Collectibles','☆'], ['Vehicles','Vehicles','◆'],
+  ['Hair & beauty','Hair & Beauty','✂'], ['Accessories','Accessories','○'],
+  ['Activities','Activities','➜'], ['story','Main Story','▤']
+];
 
 function el(tag, text, className) {
   const item = document.createElement(tag);
@@ -139,39 +152,53 @@ function compare(a,b,sort) {
 }
 function render() {
   const chapter = Number($('chapter').value);
-  const disclosure = $('disclosure').value;
+  const missionView = view === 'story' || view === 'side';
+  const disclosure = missionView ? 'chapter' : $('disclosure').value;
   const district = $('district').value;
   const character = $('character').value;
   const reward = $('reward').value;
   const sort = $('sort').value;
   const terms = $('query').value.trim().toLowerCase().split(/\s+/).filter(Boolean);
   const rows = [...catalog,...missions].filter(row => {
-    if (mode === 'story' && !row.story || mode === 'optional' && row.story) return false;
+    if (!view) return false;
+    if (missionView && row.source !== 'mission') return false;
+    if (row.source === 'mission' && (!chapter || (chapter <= 5 && row.chapter !== chapter && !row.anyChapter))) return false;
+    if (mode === 'story'  && !row.story || mode === 'optional' && row.story) return false;
     if (!allowedByProgress(row,chapter,disclosure)) return false;
-    if (category && row.cat !== category || district && row.district !== district) return false;
-    if (character && row.character !== character && row.character !== 'Both' || reward && row.reward !== reward) return false;
-    if ($('completed').checked && completed.has(row.id) || $('missable').checked && !row.missable) return false;
-    if ($('tracked').checked && !tracked.has(row.id) || $('gallery').checked && !row.photo && !row.preview) return false;
-    if (sort === 'near' && origin && !row.pin) return false;
+    if (category && row.cat !== category || !missionView && district && row.district !== district) return false;
+    if (!missionView && (character && row.character !== character && row.character !== 'Both' || reward && row.reward !== reward)) return false;
+    if (!missionView && ($('completed').checked && completed.has(row.id) || $('missable').checked && !row.missable)) return false;
+    if (!missionView && ($('tracked').checked && !tracked.has(row.id) || $('gallery').checked && !row.photo && !row.preview)) return false;
+    if (!missionView && sort === 'near' && origin && !row.pin) return false;
     const search = [row.name,row.label,row.cat,row.district,row.shops].join(' ').toLowerCase();
     return terms.every(term => search.includes(term));
-  }).sort((a,b) => compare(a,b,sort));
+  }).sort((a,b) => compare(a,b,missionView ? 'chapter' : sort));
   const status = rows.length ? rows.length.toLocaleString()+' results' :
-    disclosure === 'strict' ? 'No matches with strict spoiler protection. Use Browse optional discoveries above, or pick your chapter under Story progress and filters.' : 'No matches. Adjust your filters or search.';
-  $('status').textContent = status;
-  $('browse-note').textContent = disclosure === 'strict'
-    ? 'Spoiler protection is on. Browsing can show optional discoveries with unknown unlocks.'
-    : 'Browse mode is showing content according to your spoiler and story settings.';
-  $('results').replaceChildren(...rows.slice(0,limit).map(makeCard));
+    disclosure === 'strict' ? 'No matches under strict spoiler protection. Use More filters to review your settings.' : 'No matches. Adjust your filters or search.';
+  $('status').textContent = !view ? ''
+    : !missionView ? status
+    : !chapter ? 'Choose your chapter above.'
+    : missionState === 'loading' ? 'Loading missions…'
+    : missionState === 'error' ? 'The live mission guide did not load. Refresh to try again.'
+    : rows.length ? rows.length + ' missions and objectives'
+    : 'No missions match your search in this chapter.';
+  $('results').replaceChildren(...rows.slice(0,limit).map((row,index) => makeCard(row,index)));
   $('more').hidden = rows.length <= limit;
   $('near-note').hidden = sort !== 'near';
   $('near-note').textContent = origin ? 'Sorted by distance from your selected in-game location.' : 'Open a location and choose “Use as my in-game location” to sort by distance.';
 }
 function numberPrice(value) { return '$'+Number(value).toLocaleString('en-US'); }
-function makeCard(row) {
+function makeCard(row,index) {
   const card = el('article');
   const tag = [row.label,row.district].filter(Boolean).join(' · ');
-  card.append(el('div',tag,'tag'),el('h2',row.name));
+  const concealed = $('mask').checked && (row.source === 'mission' ||
+    ['Mysteries','Encounters'].includes(row.cat) || row.missable || /^hidden|secret/i.test(row.label));
+  card.append(el('div',concealed ? (row.source === 'mission' ? row.label : row.cat) : tag,'tag'),
+    el('h2',concealed ? 'Hidden discovery '+(index+1) : row.name));
+  if (concealed) {
+    card.append(button(row.source === 'mission' ? 'Reveal mission' : 'Reveal details',() => openDetail(row)));
+    return card;
+  }
   const metadata = [
     row.character,
     row.chapter ? 'Chapter '+row.chapter : row.anyChapter ? 'Any chapter' : '',
@@ -185,7 +212,7 @@ function makeCard(row) {
   else if (row.photo) card.append(el('p','Location screenshot available via map','muted'));
   if (row.source === 'mission') card.append(link('Data: GTA Town',row.url));
   const controls = el('div',undefined,'row');
-  controls.append(button(row.pin ? 'Reveal location' : 'Details',() => openDetail(row)));
+  controls.append(button('Reveal details',() => openDetail(row)));
   const found = button(completed.has(row.id) ? '✓ Found' : 'Mark found',() => toggleSaved(completed,row.id));
   found.setAttribute('aria-pressed',String(completed.has(row.id)));
   controls.append(found);
@@ -202,10 +229,27 @@ function openDetail(row) {
   const body = $('detail-body');
   body.replaceChildren(el('h2',row.name),el('p',row.label,'tag'));
   if (row.missable) body.append(el('p',row.last ? 'Missable after Chapter '+row.last : 'Reported missable. Check the source for its cutoff.','warn'));
-  if (row.shops) body.append(el('p','Game shop menus — '+row.shops.split(', ').join(' · ')));
+  if (row.chapter) body.append(el('p','Listed in Chapter '+row.chapter+'.'));
+  if (row.character) body.append(el('p','Character — '+row.character));
+  if (row.reward) body.append(el('p','Reward or item type — '+row.reward));
+  if (row.shops) body.append(el('p','Where to look — '+row.shops.split(', ').map(shop => shop.replaceAll('_',' ')).join(' · ')));
   if (row.price != null) body.append(el('p','Catalog price — '+numberPrice(row.price)));
-  if (row.source === 'mission') body.append(link('Data: GTA Town',row.url));
-  if (row.source === 'wardrobe') body.append(link('Kerosene wardrobe data','https://kerosene.gg/research/database/wardrobe/'));
+  if (row.source === 'wardrobe') {
+    const family = row.name.replace(/ \([^()]+\)$/,'');
+    const variants = [...new Set(catalog.filter(item => item.source === 'wardrobe' && item.id !== row.id &&
+      item.label === row.label && item.name !== row.name && item.name.replace(/ \([^()]+\)$/,'') === family)
+      .map(item => item.name))].slice(0,12);
+    if (variants.length) {
+      const more = el('details');
+      more.append(el('summary','Other listed versions'));
+      const list = el('ul');
+      for (const variant of variants) list.append(el('li',variant));
+      more.append(list);
+      body.append(more);
+    }
+    body.append(link('Kerosene wardrobe data','https://kerosene.gg/research/database/wardrobe/'));
+  }
+  if (row.source === 'mission') body.append(link('Data: GTA Town — full mission guide',row.url));
   if (row.preview) body.append(el('p'));
   if (row.preview) body.lastElementChild.append(link('Open the style and its available previews ↗',row.preview));
   if (row.cat === 'Mysteries') {
@@ -215,12 +259,24 @@ function openDetail(row) {
     });
     body.append(track);
   }
-  if (row.pin) appendMap(body,row);
   if (row.detail) {
-    const details = el('details');
-    details.append(el('summary','Reveal source notes (may contain spoilers)'),el('p',row.detail));
-    body.append(details);
+    body.append(el('h3',row.source === 'mission' ? 'What you do' : row.pin ? 'What you’ll find' : 'Item notes'));
+    body.append(el('p',row.detail));
+  } else {
+    body.append(el('p',row.pin ? 'The source lists a map location without a written walkthrough.' :
+      'The source lists this item without extra instructions.', 'muted'));
   }
+  if (row.pin) {
+    const map = el('details');
+    map.append(el('summary','Show map and photo links'));
+    map.addEventListener('toggle',() => { if (map.open && map.children.length === 1) appendMap(map,row); });
+    body.append(map);
+  }
+  const found = button(completed.has(row.id) ? '✓ Found' : 'Mark found',() => {
+    toggleSaved(completed,row.id);
+    found.textContent = completed.has(row.id) ? '✓ Found' : 'Mark found';
+  });
+  body.append(found);
   $('details').showModal();
 }
 function pinMap(row) {
@@ -265,44 +321,53 @@ function appendMap(body,row) {
   }
 }
 function setup() {
-  if (['all','story','optional'].includes(saved.mode)) mode = saved.mode;
+  $('guide-chapter').append($('chapter-control'));
+  $('disclosure').value = 'unknown';
   for (const id of fields) {
     const input = $(id);
-    if (id !== 'district' && id !== 'sort') restore(id);
+    if (id === 'chapter') restore(id);
     input.addEventListener('change',update);
   }
   $('query').addEventListener('input',update);
-  $('browse').onclick = () => {
-    $('modes').querySelector('[value="optional"]').click();
-    $('disclosure').value = 'unknown';
-    update();
-    $('categories').scrollIntoView({block:'start'});
-  };
-  $('safe-start').onclick = () => {
-    $('disclosure').value = 'strict';
-    update();
-  };
-  for (const tab of $('modes').querySelectorAll('button')) {
-    tab.setAttribute('aria-pressed',String(tab.value === mode));
-    tab.onclick = () => {
-      mode = tab.value;
-      if (mode === 'story') setCategory('');
-      for (const other of $('modes').querySelectorAll('button')) other.setAttribute('aria-pressed',String(other === tab));
+  for (const [key,name,icon] of guides) {
+    const tab = button(name,() => {
+      setView(key);
       update();
-    };
+      $('back-to-categories').scrollIntoView({block:'start'});
+      $('view-title').focus({preventScroll:true});
+    });
+    tab.value = key;
+    tab.prepend(el('span',icon,'guide-icon'));
+    tab.firstElementChild.setAttribute('aria-hidden','true');
+    $('guide-views').append(tab);
   }
-  for (const name of ['',...categories]) {
-    const tab = button(name || 'All categories',() => { setCategory(name); update(); });
-    tab.value = name;
-    $('categories').append(tab);
+  $('mask').addEventListener('change',update);
+  for (const id of ['character','reward','district','sort','completed','missable','tracked','gallery']) {
+    const field = $(id);
+    if (field.type === 'checkbox') field.checked = false;
+    else field.selectedIndex = 0;
   }
-  setCategory('');
+  setView('');
   $('more').onclick = () => { limit += pageSize; render(); };
   $('details').addEventListener('close',() => $('detail-body').replaceChildren());
 }
-function setCategory(name) {
-  category = name;
-  for (const tab of $('categories').querySelectorAll('button')) tab.setAttribute('aria-pressed',String(tab.value === name));
+function setView(next) {
+  view = next;
+  mode = view === 'story' ? 'story' : 'optional';
+  const missionsOnly = view === 'story' || view === 'side';
+  category = missionsOnly ? 'Missions' : view === 'optional' ? '' : view;
+  $('advanced').hidden = !view || missionsOnly;
+  $('search-label').hidden = !view;
+  $('back-to-categories').hidden = !view;
+  $('spoiler-controls').hidden = !view;
+  $('guide-chapter').hidden = !view || (!missionsOnly && view !== 'optional');
+  $('query').value = '';
+  $('view-title').textContent = guides.find(([key]) => key === view)?.[1] || 'Explore';
+  $('view-help').textContent = !view ? 'Tap a category to get started.'
+    : missionsOnly ? 'Choose a chapter to see its missions.'
+    : view === 'optional' ? 'Choose a chapter to include its optional missions.'
+    : 'Tap Reveal details to see what it is and where to look.';
+  for (const tab of $('guide-views').querySelectorAll('button')) tab.setAttribute('aria-pressed',String(tab.value === view));
 }
 function restore(id) {
   const value = saved.preferences?.[id];
@@ -321,13 +386,12 @@ async function load() {
     catalog = rows;
     const districts = [...new Set(rows.map(row => row.district).filter(Boolean))].sort();
     for (const district of districts) $('district').add(new Option(district,district));
-    restore('district');
-    if (saved.preferences?.sort !== 'near') restore('sort');
     render();
   }).catch(() => { $('status').textContent = 'Local catalog failed to load. Open the site through GitHub Pages or a local web server.'; });
   const live = getJSON(missionFeed).then(data => {
     const stamp = Date.parse(data.updated);
     if (!Number.isFinite(stamp) || Date.now()-stamp > 30*86400000) throw new Error('Mission feed is stale');
+    missionState = 'ready';
     missions = data.entries.flatMap(entry => {
       const match = /^(Side: )?Chapter ([1-5])\b/.exec(entry.chapter || '');
       const anyChapter = /^Side: any chapter\b/i.test(entry.chapter || '');
@@ -340,11 +404,12 @@ async function load() {
       return [{id:'mission:'+entry.slug,name:entry.name,detail:entry.summary,cat:'Missions',label,story,character,chapter:match ? Number(match[2]) : null,anyChapter,order:entry.order,url:url.href,source:'mission'}];
     });
   }).catch(() => {
+    missionState = 'error';
     $('mission-status').textContent = 'Live mission guide unavailable. Location and wardrobe records are still available.';
     $('mission-status').append(' ',link('GTA Town mission guide ↗','https://gtatown.com/track/missions'));
   });
   await Promise.allSettled([local,live]);
-  if (catalog.length) render();
+  render();
 }
 load();
 </script>
