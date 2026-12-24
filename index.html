@@ -1,3 +1,51 @@
-<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Leonida Explorer</title><style>
-*{box-sizing:border-box}body{margin:0;background:#10101b;color:#f5efff;font:16px system-ui}main{max-width:1000px;margin:auto;padding:24px}header{padding:40px 0;background:radial-gradient(ellipse at top right,#692d69,transparent 65%)}h1{font-size:clamp(36px,8vw,72px);line-height:1;margin:12px 0;color:#ff9ac9}small,p{color:#c1b8ce}button,input,select{font:inherit;color:inherit;background:#222235;border:1px solid #49415b;border-radius:10px;padding:12px}button{cursor:pointer}button.active{background:#f49ac8;color:#201329}section{border:1px solid #393249;background:#191925;border-radius:18px;padding:20px;margin:16px 0}.filters{display:flex;flex-wrap:wrap;gap:8px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}.tag{font-size:12px;color:#f7a4cb;text-transform:uppercase;letter-spacing:2px}input[type=search]{width:100%;margin:12px 0}a{color:#ffa8d4}progress{width:100%;accent-color:#f49ac8}label{display:block;margin:10px 0}summary{cursor:pointer}footer{padding:24px 0;color:#aaa} </style><main><header><div class="tag">Unofficial • GTA VI companion</div><h1>LEONIDA<br>EXPLORER</h1><p>Discover more. Spoil less.</p></header><section><div class="tag">Your journey</div><label for="stage">Story progress (enter your current chapter or milestone number)</label><input id="stage" type="number" min="0" value="0"><label><input id="safe" type="checkbox" checked> Strict spoiler protection</label><p id="count"></p><progress id="progress" value="0" max="1"></progress></section><section><div class="tag">Discovery database</div><input id="search" type="search" placeholder="Search unlocked discoveries…"><div class="filters" id="filters"></div><label><input id="unfinished" type="checkbox"> Hide completed discoveries</label><div class="grid" id="results"></div></section><section><h2>Exploration checklist</h2><p>These are personal exploration goals, not confirmed GTA VI locations or features.</p><div id="goals"></div></section><section><h2>Database status</h2><p>No individual secrets or chapter unlocks have been verified for this build. Unknown unlock requirements are hidden in strict mode. Chapter numbers are a provisional progress system, not an official chapter list.</p><a href="https://www.rockstargames.com/VI">Official GTA VI website</a></section><footer>Fan-made project • Progress saved on this device.</footer></main><script>
-const categories=['All','Easy cash','Hidden events','Secret missions','Clothing','Tattoos','Haircuts','Vehicles','Easter eggs','Interiors','Collectibles','Missable content','Activities','Mysteries'];const entries=[];const $=id=>document.getElementById(id);let state;try{state=JSON.parse(localStorage.getItem('leonida-v1'))||{}}catch{state={}}let category='All';state.done??={};state.goals??={};$('stage').value=state.stage??0;$('safe').checked=state.safe??true;function save(){state.stage=Number($('stage').value);state.safe=$('safe').checked;localStorage.setItem('leonida-v1',JSON.stringify(state))}function el(tag,txt){let e=document.createElement(tag);e.textContent=txt;return e}function render(){save();$('filters').replaceChildren();categories.forEach(c=>{let b=el('button',c);b.className=c===category?'active':'';b.onclick=()=>{category=c;render()};$('filters').append(b)});let unlocked=entries.filter(e=>!state.safe||(e.verified===true&&Number.isInteger(e.unlock)&&e.unlock<=state.stage));let done=unlocked.filter(e=>state.done[e.id]).length;$('count').textContent=`${done} / ${unlocked.length} available discoveries completed`;$('progress').max=Math.max(1,unlocked.length);$('progress').value=done;let list=unlocked.filter(e=>(category==='All'||e.category===category)&&(! $('unfinished').checked||!state.done[e.id])&&`${e.title} ${e.category} ${e.hint}`.toLowerCase().includes($('search').value.toLowerCase()));$('results').replaceChildren();if(!list.length)$('results').append(el('p','No matching verified discoveries available yet.'));list.forEach(e=>{let card=el('section','');card.append(el('small',e.category),el('h3',e.title),el('p',e.hint));let d=el('details','');d.append(el('summary','Reveal location and instructions'),el('p',e.location),el('p',e.instructions));if(e.source&&/^https:\/\//.test(e.source)){let a=el('a','Source');a.href=e.source;d.append(a)}card.append(d);let l=el('label','');let c=document.createElement('input');c.type='checkbox';c.checked=!!state.done[e.id];c.onchange=()=>{state.done[e.id]=c.checked;render()};l.append(c,' Completed');card.append(l);$('results').append(card)})}categories.slice(1).forEach(g=>{let l=el('label','');let c=document.createElement('input');c.type='checkbox';c.checked=!!state.goals[g];c.onchange=()=>{state.goals[g]=c.checked;save()};l.append(c,' Explore: '+g);$('goals').append(l)});['stage','safe','search','unfinished'].forEach(id=>$(id).addEventListener('input',render));render();</script></html>
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#10131e">
+<title>Leonida Explorer</title>
+<link rel="stylesheet" href="style.css">
+<script src="app.js" defer></script>
+</head>
+<body>
+<header class="hero"><div class="wrap hero-inner">
+  <p class="eyebrow">Unofficial GTA VI companion</p>
+  <h1>Leonida <em>Explorer</em></h1>
+  <div class="row" id="modes" aria-label="Mission visibility">
+    <button value="optional" aria-pressed="true">Everything Except Main Story</button>
+    <button value="all" aria-pressed="false">Everything</button>
+    <button value="story" aria-pressed="false">Main Story Only</button>
+  </div>
+</div></header>
+<main class="wrap">
+  <section aria-label="Search and filters" class="panel">
+    <div class="filters">
+      <label class="wide">Search<input id="query" type="search" placeholder="Item, color, shop or district"></label>
+      <label>Story progress<select id="chapter"><option value="0">Before the story</option><option value="1">Chapter 1</option><option value="2">Chapter 2</option><option value="3">Chapter 3</option><option value="4">Chapter 4</option><option value="5">Chapter 5</option><option value="6">Story completed</option></select></label>
+      <label>Disclosure<select id="disclosure"><option value="strict">Verified for my progress</option><option value="chapter">Include current chapter names</option><option value="unknown">Include unverified unlocks</option><option value="all">Show future chapters too</option></select></label>
+      <label>Character<select id="character"><option value="">Any character</option><option>Jason</option><option>Lucia</option></select></label>
+      <label>Reward<select id="reward"><option value="">Any reward</option><option>Cash</option><option>Loot</option><option>Collectible</option><option>Clothing</option><option>Tattoo</option><option>Accessory</option><option>Style</option></select></label>
+      <label>In-game district<select id="district"><option value="">All districts</option></select></label>
+      <label>Sort<select id="sort"><option value="featured">Source order</option><option value="name">Name A–Z</option><option value="price">Lowest price</option><option value="chapter">Earliest chapter</option><option value="near">Nearest to selected pin</option></select></label>
+    </div>
+    <div class="row checks">
+      <label><input type="checkbox" id="completed"> Hide completed</label>
+      <label><input type="checkbox" id="missable"> Missable only</label>
+      <label><input type="checkbox" id="tracked"> Tracked mysteries</label>
+      <label><input type="checkbox" id="gallery"> Picture sources only</label>
+    </div>
+    <p id="near-note" class="muted" hidden></p>
+  </section>
+  <nav class="row categories" id="categories" aria-label="Categories"></nav>
+  <p id="status" aria-live="polite">Opening catalog…</p>
+  <p id="mission-status" class="muted"></p>
+  <div id="results" class="grid"></div>
+  <button id="more" hidden>Show more</button>
+  <footer>
+    <p>Location and coastline data adapted from <a href="https://github.com/fbritoferreira/gta6">Open GTA 6 Map</a> by fbritoferreira under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. Catalog adapted from <a href="https://kerosene.gg/research/database/wardrobe/">Kerosene</a> under the <a href="KEROSENE-LICENSE.txt">MIT License</a>.</p>
+    <p>Picture sources <a href="https://gtajim.com/wardrobe/">GTA Jim Wardrobe</a> · <a href="https://six.mics.dev/tattoos-and-prints">Mic Scripts design gallery</a>. External sources may contain spoilers. Progress is saved on this device.</p>
+  </footer>
+</main>
+<dialog id="details" aria-label="Discovery details"><form method="dialog"><button>Close</button></form><div id="detail-body"></div></dialog>
+</body></html>
