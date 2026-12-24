@@ -1,3 +1,351 @@
-<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Leonida Explorer</title><style>
-*{box-sizing:border-box}body{margin:0;background:#10101b;color:#f5efff;font:16px system-ui}main{max-width:1000px;margin:auto;padding:24px}header{padding:40px 0;background:radial-gradient(ellipse at top right,#692d69,transparent 65%)}h1{font-size:clamp(36px,8vw,72px);line-height:1;margin:12px 0;color:#ff9ac9}small,p{color:#c1b8ce}button,input,select{font:inherit;color:inherit;background:#222235;border:1px solid #49415b;border-radius:10px;padding:12px}button{cursor:pointer}button.active{background:#f49ac8;color:#201329}section{border:1px solid #393249;background:#191925;border-radius:18px;padding:20px;margin:16px 0}.filters{display:flex;flex-wrap:wrap;gap:8px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}.tag{font-size:12px;color:#f7a4cb;text-transform:uppercase;letter-spacing:2px}input[type=search]{width:100%;margin:12px 0}a{color:#ffa8d4}progress{width:100%;accent-color:#f49ac8}label{display:block;margin:10px 0}summary{cursor:pointer}footer{padding:24px 0;color:#aaa} </style><main><header><div class="tag">Unofficial • GTA VI companion</div><h1>LEONIDA<br>EXPLORER</h1><p>Discover more. Spoil less.</p></header><section><div class="tag">Your journey</div><label for="stage">Story progress (enter your current chapter or milestone number)</label><input id="stage" type="number" min="0" value="0"><label><input id="safe" type="checkbox" checked> Strict spoiler protection</label><p id="count"></p><progress id="progress" value="0" max="1"></progress></section><section><div class="tag">Discovery database</div><input id="search" type="search" placeholder="Search unlocked discoveries…"><div class="filters" id="filters"></div><label><input id="unfinished" type="checkbox"> Hide completed discoveries</label><div class="grid" id="results"></div></section><section><h2>Exploration checklist</h2><p>These are personal exploration goals, not confirmed GTA VI locations or features.</p><div id="goals"></div></section><section><h2>Database status</h2><p>No individual secrets or chapter unlocks have been verified for this build. Unknown unlock requirements are hidden in strict mode. Chapter numbers are a provisional progress system, not an official chapter list.</p><a href="https://www.rockstargames.com/VI">Official GTA VI website</a></section><footer>Fan-made project • Progress saved on this device.</footer></main><script>
-const categories=['All','Easy cash','Hidden events','Secret missions','Clothing','Tattoos','Haircuts','Vehicles','Easter eggs','Interiors','Collectibles','Missable content','Activities','Mysteries'];const entries=[];const $=id=>document.getElementById(id);let state;try{state=JSON.parse(localStorage.getItem('leonida-v1'))||{}}catch{state={}}let category='All';state.done??={};state.goals??={};$('stage').value=state.stage??0;$('safe').checked=state.safe??true;function save(){state.stage=Number($('stage').value);state.safe=$('safe').checked;localStorage.setItem('leonida-v1',JSON.stringify(state))}function el(tag,txt){let e=document.createElement(tag);e.textContent=txt;return e}function render(){save();$('filters').replaceChildren();categories.forEach(c=>{let b=el('button',c);b.className=c===category?'active':'';b.onclick=()=>{category=c;render()};$('filters').append(b)});let unlocked=entries.filter(e=>!state.safe||(e.verified===true&&Number.isInteger(e.unlock)&&e.unlock<=state.stage));let done=unlocked.filter(e=>state.done[e.id]).length;$('count').textContent=`${done} / ${unlocked.length} available discoveries completed`;$('progress').max=Math.max(1,unlocked.length);$('progress').value=done;let list=unlocked.filter(e=>(category==='All'||e.category===category)&&(! $('unfinished').checked||!state.done[e.id])&&`${e.title} ${e.category} ${e.hint}`.toLowerCase().includes($('search').value.toLowerCase()));$('results').replaceChildren();if(!list.length)$('results').append(el('p','No matching verified discoveries available yet.'));list.forEach(e=>{let card=el('section','');card.append(el('small',e.category),el('h3',e.title),el('p',e.hint));let d=el('details','');d.append(el('summary','Reveal location and instructions'),el('p',e.location),el('p',e.instructions));if(e.source&&/^https:\/\//.test(e.source)){let a=el('a','Source');a.href=e.source;d.append(a)}card.append(d);let l=el('label','');let c=document.createElement('input');c.type='checkbox';c.checked=!!state.done[e.id];c.onchange=()=>{state.done[e.id]=c.checked;render()};l.append(c,' Completed');card.append(l);$('results').append(card)})}categories.slice(1).forEach(g=>{let l=el('label','');let c=document.createElement('input');c.type='checkbox';c.checked=!!state.goals[g];c.onchange=()=>{state.goals[g]=c.checked;save()};l.append(c,' Explore: '+g);$('goals').append(l)});['stage','safe','search','unfinished'].forEach(id=>$(id).addEventListener('input',render));render();</script></html>
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#10131e">
+<title>Leonida Explorer</title>
+<style>:root{color-scheme:dark;--bg:#10131e;--panel:#191e2d;--line:#353c50;--text:#f6f2fb;--dim:#b8bdd1;--pink:#ff97c8;--mint:#a9edda}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:1rem/1.5 system-ui,sans-serif}.wrap{width:min(1120px,calc(100% - 32px));margin:auto}
+.hero{background:radial-gradient(ellipse at 86% 12%,#a44769 0%,#44264b 44%,transparent 74%),#192034;border-bottom:1px solid #634359}.hero-inner{padding:3.25rem 0 1.8rem}.eyebrow{font-size:.78rem;letter-spacing:.14em;text-transform:uppercase;color:var(--mint);font-weight:700}
+h1{font-size:clamp(3rem,9vw,6rem);line-height:.91;letter-spacing:-.07em;margin:.55rem 0 1.8rem;overflow-wrap:anywhere}h1 em{color:var(--pink);font-style:normal}
+a{color:var(--mint)}button,input,select{font:inherit}button,input:not([type=checkbox]),select{min-height:44px;color:var(--text);background:#22283a;border:1px solid var(--line);border-radius:9px;padding:.55rem .75rem}button{cursor:pointer;font-weight:630}button[aria-pressed=true]{background:var(--pink);color:#25142a;border-color:var(--pink)}:focus-visible{outline:3px solid var(--mint);outline-offset:3px}
+.row{display:flex;flex-wrap:wrap;gap:.5rem}.panel{padding:1rem;margin:1rem 0;background:var(--panel);border:1px solid var(--line);border-radius:14px}.filters{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.65rem}.filters label{min-width:0;color:var(--dim);font-size:.9rem}.filters input,.filters select{display:block;width:100%;margin-top:.2rem}.wide{grid-column:span 3}.checks{margin-top:.75rem;column-gap:1.2rem}.checks label{min-height:40px;display:flex;align-items:center;gap:.4rem}.checks input{accent-color:var(--pink)}.categories{margin:1.1rem 0}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,245px),1fr));gap:.8rem}article{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:1rem;display:flex;flex-direction:column;gap:.5rem;overflow-wrap:anywhere}article h2{font-size:1.2rem;line-height:1.22;margin:0}article p{margin:0}article .row{margin-top:auto;padding-top:.5rem}.tag{font-size:.75rem;color:var(--mint);font-weight:700}.warn{color:#ffca96}.muted,footer{color:var(--dim);font-size:.92rem}#more{margin:1rem 0}footer{margin:2rem 0;padding-top:1rem;border-top:1px solid var(--line)}
+dialog{background:#191e2d;color:var(--text);border:1px solid var(--line);border-radius:14px;width:min(690px,calc(100% - 24px));max-height:90dvh;padding:1rem}dialog::backdrop{background:#060912d9}dialog form{display:flex;justify-content:flex-end}svg.map,iframe{width:100%;height:auto;aspect-ratio:1.62;border:0;border-radius:9px;background:#122a39;display:block;margin-top:.65rem}
+@media(max-width:620px){.hero-inner{padding-top:2rem}.filters{grid-template-columns:repeat(2,minmax(0,1fr))}.wide{grid-column:span 2}.row button{padding-inline:.65rem}}
+
+.start button:first-child{background:var(--pink);color:#25142a;border-color:var(--pink)}
+.mode-note{color:var(--dim);margin:.6rem 0 .9rem;font-size:.9rem}
+#modes{margin-top:.9rem}
+#modes button{font-size:.85rem;min-height:44px}
+.search-label{display:block;margin-top:1.2rem;color:var(--dim)}
+.search-label input{display:block;width:100%;margin-top:.25rem}
+details.panel summary{cursor:pointer;font-weight:650}
+details.panel[open] summary{margin-bottom:.7rem}
+</style>
+
+</head>
+<body>
+<header class="hero"><div class="wrap hero-inner">
+  <p class="eyebrow">Unofficial GTA VI companion</p>
+  <h1>Leonida <em>Explorer</em></h1>
+  <div class="row start">
+    <button id="browse" type="button">Browse optional discoveries</button>
+    <button id="safe-start" type="button">Keep spoilers blocked</button>
+  </div>
+  <p class="mode-note" id="browse-note">Browsing can show optional items and events with unknown unlocks.</p>
+  <div class="row" id="modes" aria-label="Mission visibility">
+    <button value="optional" aria-pressed="true">Everything Except Main Story</button>
+    <button value="all" aria-pressed="false">Everything</button>
+    <button value="story" aria-pressed="false">Main Story Only</button>
+  </div>
+</div></header>
+<main class="wrap">
+  <label class="search-label">Search<input id="query" type="search" placeholder="Item, color, shop or district"></label>
+  <nav class="row categories" id="categories" aria-label="Categories"></nav>
+  <details class="panel"><summary>Story progress and filters</summary>
+    <div class="filters">
+      <label>Story progress<select id="chapter"><option value="0">Before the story</option><option value="1">Chapter 1</option><option value="2">Chapter 2</option><option value="3">Chapter 3</option><option value="4">Chapter 4</option><option value="5">Chapter 5</option><option value="6">Story completed</option></select></label>
+      <label>Disclosure<select id="disclosure"><option value="strict">Verified for my progress</option><option value="chapter">Include current chapter names</option><option value="unknown">Include unverified unlocks</option><option value="all">Show future chapters too</option></select></label>
+      <label>Character<select id="character"><option value="">Any character</option><option>Jason</option><option>Lucia</option></select></label>
+      <label>Reward<select id="reward"><option value="">Any reward</option><option>Cash</option><option>Loot</option><option>Collectible</option><option>Clothing</option><option>Tattoo</option><option>Accessory</option><option>Style</option></select></label>
+      <label>In-game district<select id="district"><option value="">All districts</option></select></label>
+      <label>Sort<select id="sort"><option value="featured">Source order</option><option value="name">Name A–Z</option><option value="price">Lowest price</option><option value="chapter">Earliest chapter</option><option value="near">Nearest to selected pin</option></select></label>
+    </div>
+    <div class="row checks">
+      <label><input type="checkbox" id="completed"> Hide completed</label>
+      <label><input type="checkbox" id="missable"> Missable only</label>
+      <label><input type="checkbox" id="tracked"> Tracked mysteries</label>
+      <label><input type="checkbox" id="gallery"> Picture sources only</label>
+    </div>
+    <p id="near-note" class="muted" hidden></p>
+  </details>
+  <p id="status" aria-live="polite">Opening catalog…</p>
+  <p id="mission-status" class="muted"></p>
+  <div id="results" class="grid"></div>
+  <button id="more" hidden>Show more</button>
+  <footer>
+    <p>Location and coastline data adapted from <a href="https://github.com/fbritoferreira/gta6">Open GTA 6 Map</a> by fbritoferreira under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. Catalog adapted from <a href="https://kerosene.gg/research/database/wardrobe/">Kerosene</a> under the <a href="KEROSENE-LICENSE.txt">MIT License</a>.</p>
+    <p>Picture sources <a href="https://gtajim.com/wardrobe/">GTA Jim Wardrobe</a> · <a href="https://six.mics.dev/tattoos-and-prints">Mic Scripts design gallery</a>. External sources may contain spoilers. Progress is saved on this device.</p>
+  </footer>
+</main>
+<dialog id="details" aria-label="Discovery details"><form method="dialog"><button>Close</button></form><div id="detail-body"></div></dialog>
+<script>'use strict';
+const mapBase = 'https://gta6.fbritoferreira.com/';
+const missionFeed = 'https://gtatown.com/creators/data/missions.json';
+const $ = id => document.getElementById(id);
+const fields = ['chapter','disclosure','character','reward','district','sort','completed','missable','tracked','gallery'];
+const storageKey = 'leonida-explorer-v3';
+const pageSize = 30;
+let catalog = [], missions = [], mode = 'optional', category = '', limit = pageSize, origin;
+let saved = {};
+try { saved = JSON.parse(localStorage.getItem(storageKey)) || {}; } catch {}
+const completed = new Set(Array.isArray(saved.completed) ? saved.completed : []);
+const tracked = new Set(Array.isArray(saved.tracked) ? saved.tracked : []);
+const categories = ['Clothing','Tattoos','Hair & beauty','Accessories','Vehicles','Collectibles','Mysteries','Encounters','Locations','Cash & loot','Activities','Missions'];
+
+function el(tag, text, className) {
+  const item = document.createElement(tag);
+  if (text !== undefined) item.textContent = text;
+  if (className) item.className = className;
+  return item;
+}
+function link(text, href) {
+  const item = el('a',text);
+  item.href = href;
+  item.target = '_blank';
+  item.rel = 'noopener';
+  return item;
+}
+function button(text, action) {
+  const item = el('button',text);
+  item.type = 'button';
+  item.onclick = action;
+  return item;
+}
+function persist() {
+  const preferences = Object.fromEntries(fields.map(id => {
+    const input = $(id);
+    return [id,input.type === 'checkbox' ? input.checked : input.value];
+  }));
+  try { localStorage.setItem(storageKey,JSON.stringify({mode,preferences,completed:[...completed],tracked:[...tracked]})); } catch {}
+}
+function update() {
+  limit = pageSize;
+  if ($('details').open) $('details').close();
+  persist();
+  render();
+}
+function allowedByProgress(row, chapter, disclosure) {
+  if (disclosure === 'all') return true;
+  if (row.last && chapter > row.last && disclosure === 'strict') return false;
+  if (row.anyChapter) return chapter > 0;
+  if (!row.chapter) return disclosure === 'unknown';
+  if (row.chapter > chapter) return false;
+  if (row.source === 'mission' && row.chapter === chapter) return disclosure !== 'strict';
+  return true;
+}
+function compare(a,b,sort) {
+  const name = () => a.name.localeCompare(b.name);
+  if (sort === 'name') return name();
+  if (sort === 'price') return (a.price ?? Infinity) - (b.price ?? Infinity) || name();
+  if (sort === 'chapter') return (a.chapter ?? Infinity) - (b.chapter ?? Infinity) || (a.order ?? Infinity) - (b.order ?? Infinity) || name();
+  if (sort === 'near' && origin) {
+    const distance = row => Math.hypot(row.x-origin.x,row.y-origin.y);
+    return distance(a)-distance(b) || name();
+  }
+  return 0;
+}
+function render() {
+  const chapter = Number($('chapter').value);
+  const disclosure = $('disclosure').value;
+  const district = $('district').value;
+  const character = $('character').value;
+  const reward = $('reward').value;
+  const sort = $('sort').value;
+  const terms = $('query').value.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  const rows = [...catalog,...missions].filter(row => {
+    if (mode === 'story' && !row.story || mode === 'optional' && row.story) return false;
+    if (!allowedByProgress(row,chapter,disclosure)) return false;
+    if (category && row.cat !== category || district && row.district !== district) return false;
+    if (character && row.character !== character && row.character !== 'Both' || reward && row.reward !== reward) return false;
+    if ($('completed').checked && completed.has(row.id) || $('missable').checked && !row.missable) return false;
+    if ($('tracked').checked && !tracked.has(row.id) || $('gallery').checked && !row.photo && !row.preview) return false;
+    if (sort === 'near' && origin && !row.pin) return false;
+    const search = [row.name,row.label,row.cat,row.district,row.shops].join(' ').toLowerCase();
+    return terms.every(term => search.includes(term));
+  }).sort((a,b) => compare(a,b,sort));
+  const status = rows.length ? rows.length.toLocaleString()+' results' :
+    disclosure === 'strict' ? 'No matches with strict spoiler protection. Use Browse optional discoveries above, or pick your chapter under Story progress and filters.' : 'No matches. Adjust your filters or search.';
+  $('status').textContent = status;
+  $('browse-note').textContent = disclosure === 'strict'
+    ? 'Spoiler protection is on. Browsing can show optional discoveries with unknown unlocks.'
+    : 'Browse mode is showing content according to your spoiler and story settings.';
+  $('results').replaceChildren(...rows.slice(0,limit).map(makeCard));
+  $('more').hidden = rows.length <= limit;
+  $('near-note').hidden = sort !== 'near';
+  $('near-note').textContent = origin ? 'Sorted by distance from your selected in-game location.' : 'Open a location and choose “Use as my in-game location” to sort by distance.';
+}
+function numberPrice(value) { return '$'+Number(value).toLocaleString('en-US'); }
+function makeCard(row) {
+  const card = el('article');
+  const tag = [row.label,row.district].filter(Boolean).join(' · ');
+  card.append(el('div',tag,'tag'),el('h2',row.name));
+  const metadata = [
+    row.character,
+    row.chapter ? 'Chapter '+row.chapter : row.anyChapter ? 'Any chapter' : '',
+    row.price != null ? numberPrice(row.price) : '',
+    row.edition === 'ultimate' ? 'Ultimate Edition' : ''
+  ].filter(Boolean);
+  if (metadata.length) card.append(el('p',metadata.join(' · '),'muted'));
+  if (row.missable) card.append(el('p','Reported missable','warn'));
+  if ($('gallery').checked && row.pin) card.append(pinMap(row));
+  if (row.preview) card.append(link('Item preview source ↗',row.preview));
+  else if (row.photo) card.append(el('p','Location screenshot available via map','muted'));
+  if (row.source === 'mission') card.append(link('Data: GTA Town',row.url));
+  const controls = el('div',undefined,'row');
+  controls.append(button(row.pin ? 'Reveal location' : 'Details',() => openDetail(row)));
+  const found = button(completed.has(row.id) ? '✓ Found' : 'Mark found',() => toggleSaved(completed,row.id));
+  found.setAttribute('aria-pressed',String(completed.has(row.id)));
+  controls.append(found);
+  card.append(controls);
+  return card;
+}
+function toggleSaved(collection,id) {
+  if (collection.has(id)) collection.delete(id);
+  else collection.add(id);
+  persist();
+  render();
+}
+function openDetail(row) {
+  const body = $('detail-body');
+  body.replaceChildren(el('h2',row.name),el('p',row.label,'tag'));
+  if (row.missable) body.append(el('p',row.last ? 'Missable after Chapter '+row.last : 'Reported missable. Check the source for its cutoff.','warn'));
+  if (row.shops) body.append(el('p','Game shop menus — '+row.shops.split(', ').join(' · ')));
+  if (row.price != null) body.append(el('p','Catalog price — '+numberPrice(row.price)));
+  if (row.source === 'mission') body.append(link('Data: GTA Town',row.url));
+  if (row.source === 'wardrobe') body.append(link('Kerosene wardrobe data','https://kerosene.gg/research/database/wardrobe/'));
+  if (row.preview) body.append(el('p'));
+  if (row.preview) body.lastElementChild.append(link('Open the style and its available previews ↗',row.preview));
+  if (row.cat === 'Mysteries') {
+    const track = button(tracked.has(row.id) ? 'Untrack mystery' : 'Track mystery',() => {
+      toggleSaved(tracked,row.id);
+      track.textContent = tracked.has(row.id) ? 'Untrack mystery' : 'Track mystery';
+    });
+    body.append(track);
+  }
+  if (row.pin) appendMap(body,row);
+  if (row.detail) {
+    const details = el('details');
+    details.append(el('summary','Reveal source notes (may contain spoilers)'),el('p',row.detail));
+    body.append(details);
+  }
+  $('details').showModal();
+}
+function pinMap(row) {
+  const width = 124, height = 76;
+  const fragment = document.createElementNS('http://www.w3.org/2000/svg','svg');
+  fragment.classList.add('map');
+  fragment.setAttribute('viewBox',`${row.x-width/2} ${row.y-height/2} ${width} ${height}`);
+  fragment.setAttribute('role','img');
+  fragment.setAttribute('aria-label','In-game map pin for '+row.name);
+  const coast = document.createElementNS(fragment.namespaceURI,'image');
+  coast.setAttribute('href','coast.svg');
+  coast.setAttribute('width','1024');
+  coast.setAttribute('height','1024');
+  const pin = document.createElementNS(fragment.namespaceURI,'circle');
+  for (const [key,value] of Object.entries({cx:row.x,cy:row.y,r:2.3,fill:'#ff97c8',stroke:'#171933','stroke-width':.7})) pin.setAttribute(key,value);
+  fragment.append(coast,pin);
+  return fragment;
+}
+function appendMap(body,row) {
+  body.append(pinMap(row),el('p',`${row.district || 'Unlisted district'} · Map coordinates ${row.x}, ${row.y} · Community placement`,'muted'));
+  const attrs = new URLSearchParams({embed:'1',id:row.pin,kinds:row.kind,labels:'0'});
+  const show = button(row.photo ? 'Open interactive map and location photo' : 'Open interactive map',() => {
+    const frame = el('iframe');
+    frame.title = 'Open GTA 6 Map — '+row.name;
+    frame.src = mapBase+'?'+attrs;
+    frame.referrerPolicy = 'no-referrer';
+    show.replaceWith(frame);
+  });
+  const near = button('Use as my in-game location',() => {
+    origin = row;
+    $('sort').value = 'near';
+    $('district').value = '';
+    update();
+  });
+  const attribution = el('p',undefined,'muted');
+  attribution.append(link('Map and location media — Open GTA 6 Map',mapBase+'?id='+encodeURIComponent(row.pin)));
+  body.append(el('p','The external map can show additional locations and spoilers.','muted'),show,near,attribution);
+  if (row.photoSource) {
+    const source = el('p');
+    source.append(link('Open the original location screenshot ↗',row.photoSource));
+    body.append(source);
+  }
+}
+function setup() {
+  if (['all','story','optional'].includes(saved.mode)) mode = saved.mode;
+  for (const id of fields) {
+    const input = $(id);
+    if (id !== 'district' && id !== 'sort') restore(id);
+    input.addEventListener('change',update);
+  }
+  $('query').addEventListener('input',update);
+  $('browse').onclick = () => {
+    $('modes').querySelector('[value="optional"]').click();
+    $('disclosure').value = 'unknown';
+    update();
+    $('categories').scrollIntoView({block:'start'});
+  };
+  $('safe-start').onclick = () => {
+    $('disclosure').value = 'strict';
+    update();
+  };
+  for (const tab of $('modes').querySelectorAll('button')) {
+    tab.setAttribute('aria-pressed',String(tab.value === mode));
+    tab.onclick = () => {
+      mode = tab.value;
+      if (mode === 'story') setCategory('');
+      for (const other of $('modes').querySelectorAll('button')) other.setAttribute('aria-pressed',String(other === tab));
+      update();
+    };
+  }
+  for (const name of ['',...categories]) {
+    const tab = button(name || 'All categories',() => { setCategory(name); update(); });
+    tab.value = name;
+    $('categories').append(tab);
+  }
+  setCategory('');
+  $('more').onclick = () => { limit += pageSize; render(); };
+  $('details').addEventListener('close',() => $('detail-body').replaceChildren());
+}
+function setCategory(name) {
+  category = name;
+  for (const tab of $('categories').querySelectorAll('button')) tab.setAttribute('aria-pressed',String(tab.value === name));
+}
+function restore(id) {
+  const value = saved.preferences?.[id];
+  const field = $(id);
+  if (field.type === 'checkbox') field.checked = value === true;
+  else if ([...field.options].some(option => option.value === value)) field.value = value;
+}
+async function getJSON(url) {
+  const response = await fetch(url,{signal:AbortSignal.timeout(12000)});
+  if (!response.ok) throw new Error('HTTP '+response.status);
+  return response.json();
+}
+async function load() {
+  setup();
+  const local = getJSON('catalog.json').then(rows => {
+    catalog = rows;
+    const districts = [...new Set(rows.map(row => row.district).filter(Boolean))].sort();
+    for (const district of districts) $('district').add(new Option(district,district));
+    restore('district');
+    if (saved.preferences?.sort !== 'near') restore('sort');
+    render();
+  }).catch(() => { $('status').textContent = 'Local catalog failed to load. Open the site through GitHub Pages or a local web server.'; });
+  const live = getJSON(missionFeed).then(data => {
+    const stamp = Date.parse(data.updated);
+    if (!Number.isFinite(stamp) || Date.now()-stamp > 30*86400000) throw new Error('Mission feed is stale');
+    missions = data.entries.flatMap(entry => {
+      const match = /^(Side: )?Chapter ([1-5])\b/.exec(entry.chapter || '');
+      const anyChapter = /^Side: any chapter\b/i.test(entry.chapter || '');
+      if (!match && !anyChapter) return [];
+      const url = new URL(entry.url);
+      if (url.origin !== 'https://gtatown.com') return [];
+      const story = Boolean(match && !match[1]);
+      const label = story ? entry.chapter.endsWith('(story task)') ? 'Main story objective' : 'Main story mission' : 'Side mission';
+      const character = {jason:'Jason',lucia:'Lucia',both:'Both',either:'Both'}[entry.protagonist];
+      return [{id:'mission:'+entry.slug,name:entry.name,detail:entry.summary,cat:'Missions',label,story,character,chapter:match ? Number(match[2]) : null,anyChapter,order:entry.order,url:url.href,source:'mission'}];
+    });
+  }).catch(() => {
+    $('mission-status').textContent = 'Live mission guide unavailable. Location and wardrobe records are still available.';
+    $('mission-status').append(' ',link('GTA Town mission guide ↗','https://gtatown.com/track/missions'));
+  });
+  await Promise.allSettled([local,live]);
+  if (catalog.length) render();
+}
+load();
+</script>
+</body></html>
